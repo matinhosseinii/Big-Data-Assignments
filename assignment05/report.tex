@@ -1,0 +1,114 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=1.65cm,top=1.35cm,bottom=1.35cm]{geometry}
+\usepackage{amsmath,array,booktabs,longtable,xcolor}
+\usepackage{xepersian}
+\settextfont{Noto Naskh Arabic}
+\setlatintextfont{DejaVu Sans}
+\setmonofont{DejaVu Sans Mono}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3.2pt}
+\linespread{1.04}
+\pagestyle{plain}
+\renewcommand{\thesection}{\arabic{section}}
+\makeatletter
+\renewcommand\section{\@startsection{section}{1}{0pt}{7pt}{3pt}{\normalfont\large\bfseries}}
+\renewcommand\subsection{\@startsection{subsection}{2}{0pt}{5pt}{2pt}{\normalfont\normalsize\bfseries}}
+\makeatother
+
+\newcommand{\code}[1]{\lr{\texttt{#1}}}
+
+\begin{document}
+
+\begin{center}
+{\LARGE\bfseries گزارش تمرین: ضرب ماتریسی}\\[-1pt]
+{\Large\bfseries با استفاده از \lr{MapReduce}}
+\end{center}
+
+\section{هدف تمرین}
+هدف، پیاده‌سازی ضرب دو ماتریس با یک و دو مرحلهٔ منطقی \lr{MapReduce} در پایتون با استفاده از رابط \lr{RDD} در \lr{PySpark} است. برای ماتریس‌های سازگار با ابعاد \lr{$m\times r$} و \lr{$r\times n$}، هر درایهٔ خروجی از رابطهٔ زیر به دست می‌آید:
+\begin{latin}
+\[
+C[i,j] = \sum_{k=0}^{r-1} A[i,k] \times B[k,j]
+\]
+\end{latin}
+هر دو برنامه ماتریس مستطیلی را می‌پذیرند، عناصر صفر را نگه می‌دارند و ورودی خالی، نامنظم یا ناسازگار را رد می‌کنند.
+
+\section{پیاده‌سازی الگوریتم}
+
+\subsection*{۲ـ۱. روش اول: ضرب ماتریسی با یک \lr{MapReduce}}
+در فایل \code{one\_mapreduce.py}، تابع \code{Mapper} با \code{flatMap} هر عنصر ماتریس اول را برای تمام ستون‌های خروجی و هر عنصر ماتریس دوم را برای تمام سطرهای خروجی منتشر می‌کند. کلید هر پیام مختصات \lr{(i, j)} است و مقدار آن برچسب ماتریس، شاخص مشترک \lr{k} و مقدار عنصر را در بر می‌گیرد.
+
+عملیات \code{groupByKey}، وظیفهٔ \lr{Shuffle} را به سازوکار داخلی اسپارک می‌سپارد. سپس \code{Reducer} در \code{mapValues}، عناصر دو ماتریس را برحسب \lr{k} در دو فرهنگ نگه می‌دارد و مجموع حاصل‌ضرب‌های متناظر را محاسبه می‌کند.
+
+\subsection*{۲ـ۲. روش دوم: ضرب ماتریسی با دو \lr{MapReduce}}
+در فایل \code{two\_mapreduce.py}، مرحلهٔ نخست عناصر دو ماتریس را با کلید مشترک \lr{k} منتشر و با \code{groupByKey} گروه‌بندی می‌کند. تابع \code{flatMap} از تمام زوج‌های متناظر هر گروه، حاصل‌ضرب جزئی با کلید \lr{(i, j)} می‌سازد.
+
+در مرحلهٔ دوم، \code{reduceByKey} حاصل‌ضرب‌های جزئی را برحسب مختصات خروجی تجمیع و جمع می‌کند. در هر دو روش، \code{collect} درایه‌ها را به برنامهٔ اصلی بازمی‌گرداند تا ماتریس به ترتیب سطرها چاپ شود. این مراحل منطقی را نباید معادل تعداد کارها یا مراحل فیزیکی اسپارک دانست.
+
+\section{اجرا و نتایج}
+هر دو پیاده‌سازی با موفقیت در محیط \lr{Debian Linux} و با \lr{PySpark} واقعی اجرا شدند. فرمان‌های اجرا از ریشهٔ مخزن عبارت بودند از:
+
+\begin{latin}
+\begin{verbatim}
+python assignment05/one_mapreduce.py
+python assignment05/two_mapreduce.py
+\end{verbatim}
+\end{latin}
+
+هر دو فرمان برای ورودی پیش‌فرض، بدون خطای محاسباتی پایان یافتند و دقیقاً خروجی یکسان زیر را تولید کردند:
+
+\begin{latin}
+\begin{verbatim}
+[19, 22]
+[43, 50]
+\end{verbatim}
+\end{latin}
+
+\newpage
+\section*{۳. اجرا و نتایج ـ ادامه}
+ورودی پیش‌فرض برنامه‌ها و حاصل‌ضرب ریاضی آن‌ها چنین است:
+
+\begin{latin}
+\begin{verbatim}
+A = [[1, 2], [3, 4]]    B = [[5, 6], [7, 8]]
+C = [[19, 22], [43, 50]]
+\end{verbatim}
+\end{latin}
+
+در نتیجه، خروجی مشاهده‌شدهٔ هر دو اجرای واقعی \lr{PySpark} با حاصل محاسبهٔ مستقیم ضرب ماتریسی برابر است.
+
+\section{اعتبارسنجی خروجی}
+اعتبارسنجی اصلی با اجرای واقعی هر دو فایل انجام شد: روش یک‌مرحله‌ای و روش دومرحله‌ای برای ورودی پیش‌فرض، ماتریس \lr{$C$} یکسانی تولید کردند. محاسبهٔ مستقل درایه‌ها نیز نتیجه را تأیید می‌کند:
+\begin{latin}
+\[
+C_{11}=1(5)+2(7)=19,\qquad C_{12}=1(6)+2(8)=22
+\]
+\[
+C_{21}=3(5)+4(7)=43,\qquad C_{22}=3(6)+4(8)=50
+\]
+\end{latin}
+بنابراین هم برابری خروجی دو پیاده‌سازی و هم درستی ریاضی نتیجه در محیط واقعی اسپارک تأیید شد.
+
+پیش‌تر، آزمون‌های محلیِ منطق برنامه برای ماتریس مستطیلی، مقادیر صفر و رد ورودی‌های خالی، ناسازگار و سطرهای نامنظم انجام شده بود. این موارد صرفاً آزمون محلی توابع محسوب می‌شوند؛ بر اساس شواهد موجود، اجرای آن‌ها روی \lr{PySpark} ادعا نمی‌شود.
+
+\section{مقایسهٔ دو روش}
+\renewcommand{\arraystretch}{1.35}
+\begin{center}
+\small
+\begin{tabular}{>{\raggedleft\arraybackslash}p{2.6cm} >{\raggedleft\arraybackslash}p{5.0cm} >{\raggedleft\arraybackslash}p{5.0cm}}
+\toprule
+معیار & روش اول & روش دوم \\
+\midrule
+مراحل منطقی و \lr{Shuffle} & یک مرحله؛ یک گروه‌بندی برحسب مختصات & دو مرحله؛ گروه‌بندی برحسب \lr{k} و سپس تجمیع مختصات \\
+داده‌های میانی & \lr{$2mnr$} پیام شامل عناصر تکرارشده & \lr{$mr+rn$} پیام اولیه و \lr{$mnr$} حاصل‌ضرب جزئی، پیش از ترکیب محلی \\
+سربار و محدودیت & ساختار ساده؛ تکرار داده و نیاز حافظهٔ هر گروه متناسب با \lr{r} & تجمیع محلی با \code{reduceByKey} ممکن است انتقال را کم کند؛ گروه هر \lr{k} تا \lr{mn} حاصل‌ضرب می‌سازد \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+هر دو روش \lr{$mnr$} ضرب انجام می‌دهند. برتری زمانی اندازه‌گیری نشده و به ابعاد، پارتیشن‌بندی و محیط وابسته است. نگهداری ورودی و جمع‌آوری خروجی در برنامهٔ اصلی، مقیاس این نمونهٔ آموزشی را محدود می‌کند.
+
+\section{جمع‌بندی}
+روش نخست تطبیق شاخص‌ها را در یک گروه خروجی انجام می‌دهد؛ روش دوم تولید حاصل‌ضرب و جمع نهایی را جدا می‌کند. اجرای موفق واقعی روی \lr{PySpark} نشان داد که هر دو پیاده‌سازی برای ورودی پیش‌فرض خروجی یکسان \lr{[[19,22],[43,50]]} را تولید می‌کنند و این خروجی از نظر ریاضی صحیح است.
+
+\end{document}
